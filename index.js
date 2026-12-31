@@ -321,7 +321,7 @@ function getNextNewYear() {
 
     // Special schedule for the 2027 announcement only.
     if (currentYear === 2026) {
-        return new Date("2027-01-01T00:10:00+08:00");
+        return new Date("2027-01-01T00:15:00+08:00");
     }
 
     // From 2028 onward, announce at 00:00 every January 1.
@@ -347,6 +347,7 @@ function scheduleAt(target, callback) {
     setTimeout(callback, Math.max(0, remaining));
 }
 
+
 async function sendNewYearAnnouncement() {
     try {
         const channel = await client.channels.fetch(
@@ -363,13 +364,9 @@ async function sendNewYearAnnouncement() {
             .setColor("#CCCCFF")
             .setDescription(newYearDescription);
 
+        // Send the embed without pinging everyone.
         await channel.send({
-            // This must be outside the embed to notify everyone.
-            //content: "@everyone",
-            embeds: [embed],
-            //allowedMentions: {
-            //    parse: ["everyone"]
-            }
+            embeds: [embed]
         });
 
         console.log(
@@ -385,6 +382,7 @@ async function sendNewYearAnnouncement() {
         scheduleNextNewYear();
     }
 }
+
 
 function scheduleNextNewYear() {
     const target = getNextNewYear();
