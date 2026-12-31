@@ -310,6 +310,7 @@ const newYearDescription = [
 ].join("\n");
 
 // Calculate the next January 1 at 00:00 in Taipei.
+
 function getNextNewYear() {
     const currentYear = Number(
         new Intl.DateTimeFormat("en-US", {
@@ -318,10 +319,17 @@ function getNextNewYear() {
         }).format(new Date())
     );
 
+    // Special schedule for the 2027 announcement only.
+    if (currentYear === 2026) {
+        return new Date("2027-01-01T00:10:00+08:00");
+    }
+
+    // From 2028 onward, announce at 00:00 every January 1.
     return new Date(
         `${currentYear + 1}-01-01T00:00:00+08:00`
     );
 }
+
 
 // Schedule long waits in safe intervals because Node.js
 // has a maximum reliable setTimeout delay.
