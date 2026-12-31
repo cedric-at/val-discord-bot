@@ -1,3 +1,4 @@
+
 require("dotenv").config();
 
 const {
@@ -19,6 +20,9 @@ const client = new Client({
 });
 
 const activeQueues = new Map();
+
+
+// ---------- VALORANT QUEUE ----------
 
 function createQueueEmbed(host, players) {
     const slots = [];
@@ -55,7 +59,6 @@ client.on("messageCreate", async (message) => {
         content === "!val" ||
         content === "!valo"
     ) {
-
         const channelId = message.channel.id;
 
         if (activeQueues.has(channelId)) {
@@ -107,9 +110,7 @@ client.on("messageCreate", async (message) => {
             activeQueues.delete(channelId);
 
             if (queue.players.length >= 2) {
-                message.channel.send(
-                    "🔥 Time to queue."
-                );
+                message.channel.send("🔥 Time to queue.");
             } else {
                 try {
                     await queueMessage.delete();
@@ -139,7 +140,6 @@ client.on("interactionCreate", async (interaction) => {
     const players = queue.players;
 
     if (interaction.customId === "join") {
-
         if (players.includes(interaction.user.id)) {
             return interaction.reply({
                 content: "You're already in the queue.",
@@ -168,10 +168,7 @@ client.on("interactionCreate", async (interaction) => {
     }
 
     if (interaction.customId === "leave") {
-
-        const index = players.indexOf(
-            interaction.user.id
-        );
+        const index = players.indexOf(interaction.user.id);
 
         if (index === -1) {
             return interaction.reply({
@@ -181,7 +178,6 @@ client.on("interactionCreate", async (interaction) => {
         }
 
         if (interaction.user.id === queue.host) {
-
             activeQueues.delete(channelId);
 
             await interaction.message.delete();
@@ -194,7 +190,6 @@ client.on("interactionCreate", async (interaction) => {
         players.splice(index, 1);
 
         if (players.length === 0) {
-
             activeQueues.delete(channelId);
 
             await interaction.message.delete();
@@ -210,7 +205,6 @@ client.on("interactionCreate", async (interaction) => {
     }
 
     if (interaction.customId === "cancel") {
-
         if (interaction.user.id !== queue.host) {
             return interaction.reply({
                 content: "Only the host can cancel the queue.",
@@ -229,11 +223,12 @@ client.on("interactionCreate", async (interaction) => {
 });
 
 
-// ---------- DAY DATE AND TIME CHANNELS ----------
+// ---------- DAY, DATE AND TIME CHANNELS ----------
+
 const DATE_CHANNEL_ID = "1567048907907670066";
 const TIME_CHANNEL_ID = "1567050676528357476";
 
-function updateDateTimeChannels(client) {
+async function updateDateTimeChannels(client) {
     const dateChannel = client.channels.cache.get(DATE_CHANNEL_ID);
     const timeChannel = client.channels.cache.get(TIME_CHANNEL_ID);
 
@@ -255,43 +250,164 @@ function updateDateTimeChannels(client) {
         timeZone: "Asia/Taipei"
     });
 
-    dateChannel.setName(`📅 ${dateText}`)
-        .catch(console.error);
-
-    timeChannel.setName(`🕒 ${timeText} CST`)
-        .catch(console.error);
+    await Promise.all([
+        dateChannel.setName(`📅 ${dateText}`),
+        timeChannel.setName(`🕒 ${timeText} CST`)
+    ]).catch(console.error);
 }
-// ---------- DAY DATE AND TIME CHANNELS ----------
 
+
+// ---------- YEARLY NEW YEAR ANNOUNCEMENT ----------
+
+const NEW_YEAR_CHANNEL_ID = "1414951493743808555";
+
+const MAX_TIMEOUT = 2147483647;
+
+// Custom emojis
+const E = {
+    sparklePink: "<a:decor_sparklepink:795112683912822834>",
+    pinkHearts: "<a:pinkhearts~1:826159968251281428>",
+
+    H: "<a:LetterH_HC:834991753513140244>",
+    A: "<a:LetterA_HC:834991844391780372>",
+    P: "<a:LetterP_HC:834991662739619870>",
+    Y: "<a:LetterY_HC:834991427665920001>",
+
+    N: "<a:LetterN_HC:834991690543529994>",
+    E: "<a:LetterE_HC:834991799944347648>",
+    W: "<a:LetterW_HC:834991444803846184>",
+    R: "<a:LetterR_HC:834991599045836850>",
+    exclamation: "<a:Letter_Exclamation_HC:834991787953225738>",
+
+    rainbowLove: "<a:rainbowLove:1235266332044296243>",
+    Sippy: "<a:Sippy:1235266857368555602>",
+    sparkleWhite: "<a:decorSparkleWhite:795109670075367483>",
+
+    wing: "<:decor_wing:1357624998667485277>",
+    sakura: "<:decor_sakura:1357624997115597013>",
+
+    phoenix: "<:phoenix~1:948309110137450596>",
+    raze: "<:raze:948309173987319848>",
+    sage: "<:sage:948309234154602506>"
+};
+
+// Build the embed description with left-aligned text.
+const newYearDescription = [
+    `˚๑・┈・・${E.sparklePink}・・┈・ɞ・`,
+    "",
+    `${E.H}${E.A}${E.P}${E.P}${E.Y}${E.pinkHearts}${E.N}${E.E}${E.W}${E.pinkHearts}${E.Y}${E.E}${E.A}${E.R}${E.exclamation}`,
+    "",
+    `${E.rainbowLove} !`,
+    "",
+    `╭ ${E.wing} .˚⋆ »»--❥ ${E.sakura} ${E.Sippy} ༄➶`,
+    `${E.sparkleWhite} ⊹ ̟`,
+    "In the drunken day, in the sober night",
+    "May all of your bullets hit right",
+    `- ${E.phoenix}${E.raze}${E.sage}`,
+    `╰・${E.sparkleWhite}₊˚ɞ`,
+    "",
+    `₊˚๑・┈・・${E.sparklePink}・・┈・ɞ・`
+].join("\n");
+
+// Calculate the next January 1 at 00:00 in Taipei.
+function getNextNewYear() {
+    const currentYear = Number(
+        new Intl.DateTimeFormat("en-US", {
+            year: "numeric",
+            timeZone: "Asia/Taipei"
+        }).format(new Date())
+    );
+
+    return new Date(
+        `${currentYear + 1}-01-01T00:00:00+08:00`
+    );
+}
+
+// Schedule long waits in safe intervals because Node.js
+// has a maximum reliable setTimeout delay.
+function scheduleAt(target, callback) {
+    const remaining = target.getTime() - Date.now();
+
+    if (remaining > MAX_TIMEOUT) {
+        setTimeout(() => {
+            scheduleAt(target, callback);
+        }, MAX_TIMEOUT);
+
+        return;
+    }
+
+    setTimeout(callback, Math.max(0, remaining));
+}
+
+async function sendNewYearAnnouncement() {
+    try {
+        const channel = await client.channels.fetch(
+            NEW_YEAR_CHANNEL_ID
+        );
+
+        if (!channel || !channel.isTextBased()) {
+            throw new Error(
+                "New Year announcement channel not found or not text-based."
+            );
+        }
+
+        const embed = new EmbedBuilder()
+            .setColor("#CCCCFF")
+            .setDescription(newYearDescription);
+
+        await channel.send({
+            // This must be outside the embed to notify everyone.
+            //content: "@everyone",
+            embeds: [embed],
+            //allowedMentions: {
+            //    parse: ["everyone"]
+            }
+        });
+
+        console.log(
+            "Happy New Year announcement sent successfully!"
+        );
+    } catch (error) {
+        console.error(
+            "Failed to send New Year announcement:",
+            error
+        );
+    } finally {
+        // Schedule the next year's announcement.
+        scheduleNextNewYear();
+    }
+}
+
+function scheduleNextNewYear() {
+    const target = getNextNewYear();
+
+    console.log(
+        `Next New Year announcement scheduled for ${target.toISOString()}`
+    );
+
+    scheduleAt(target, sendNewYearAnnouncement);
+}
+
+
+// ---------- BOT READY ----------
 
 client.once("clientReady", async () => {
     console.log(`Logged in as ${client.user.tag}`);
 
-    // // debug
-    // const channel = client.channels.cache.get("1567048907907670066");
-
-    // console.log("Channel:", channel);
-    // console.log("Guild:", channel?.guild?.name);
-
-    // console.log(
-    //     "Manage Channels:",
-    //     channel
-    //         ?.permissionsFor(channel.guild.members.me)
-    //         ?.has("ManageChannels")
-    // );
-    // // end debug
-
     client.user.setActivity("!queue | !val | !valo", {
-        type: ActivityType.Listening,
+        type: ActivityType.Listening
     });
 
-    // Update immediately on startup
+    // Update date and time channels immediately.
     await updateDateTimeChannels(client);
 
-    // Update every 5 minutes
+    // Refresh date and time channels every five minutes.
     setInterval(() => {
         updateDateTimeChannels(client);
     }, 5 * 60 * 1000);
+
+    // Schedule the next New Year announcement.
+    scheduleNextNewYear();
 });
 
 client.login(process.env.TOKEN);
