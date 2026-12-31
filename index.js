@@ -21,7 +21,6 @@ const client = new Client({
 
 const activeQueues = new Map();
 
-
 // ---------- VALORANT QUEUE ----------
 
 function createQueueEmbed(host, players) {
@@ -110,13 +109,15 @@ client.on("messageCreate", async (message) => {
             activeQueues.delete(channelId);
 
             if (queue.players.length >= 2) {
-                message.channel.send("🔥 Time to queue.");
+                await message.channel.send("🔥 Time to queue.");
             } else {
                 try {
                     await queueMessage.delete();
-                } catch {}
+                } catch (error) {
+                    console.error("Could not delete queue message:", error);
+                }
 
-                message.channel.send(
+                await message.channel.send(
                     "❌ Queue failed. Not enough players joined."
                 );
             }
@@ -161,7 +162,7 @@ client.on("interactionCreate", async (interaction) => {
         });
 
         if (players.length === 5) {
-            interaction.channel.send(
+            await interaction.channel.send(
                 "🔥 Party is full! Time to queue."
             );
         }
@@ -260,7 +261,6 @@ async function updateDateTimeChannels(client) {
 // ---------- YEARLY NEW YEAR ANNOUNCEMENT ----------
 
 const NEW_YEAR_CHANNEL_ID = "1414951493743808555";
-
 const MAX_TIMEOUT = 2147483647;
 
 // Custom emojis
@@ -291,50 +291,61 @@ const E = {
     sage: "<:sage:948309234154602506>"
 };
 
-// Build the embed description with left-aligned text.
+// Build the embed description with spaces between custom emojis.
 const newYearDescription = [
-    `˚๑・┈・・${E.sparklePink}・・┈・ɞ・`,
+    `˚๑・┈・・ ${E.sparklePink} ・・┈・ɞ・`,
     "",
-    `${E.H}${E.A}${E.P}${E.P}${E.Y}${E.pinkHearts}${E.N}${E.E}${E.W}${E.pinkHearts}${E.Y}${E.E}${E.A}${E.R}${E.exclamation}`,
+
+    [
+        E.H, E.A, E.P, E.P, E.Y,
+        E.pinkHearts,
+        E.N, E.E, E.W,
+        E.pinkHearts,
+        E.Y, E.E, E.A, E.R, E.exclamation
+    ].join(" "),
+
     "",
     `${E.rainbowLove} !`,
     "",
+
     `╭ ${E.wing} .˚⋆ »»--❥ ${E.sakura} ${E.Sippy} ༄➶`,
     `${E.sparkleWhite} ⊹ ̟`,
     "In the drunken day, in the sober night",
     "May all of your bullets hit right",
-    `- ${E.phoenix}${E.raze}${E.sage}`,
-    `╰・${E.sparkleWhite}₊˚ɞ`,
+    `- ${E.phoenix} ${E.raze} ${E.sage}`,
+    `╰・${E.sparkleWhite} ₊˚ɞ`,
     "",
-    `₊˚๑・┈・・${E.sparklePink}・・┈・ɞ・`
+    `₊˚๑・┈・・ ${E.sparklePink} ・・┈・ɞ・`
 ].join("\n");
 
-// Calculate the next January 1 at 00:00 in Taipei.
 
-
+// Calculate the next announcement time in Taiwan.
 function getNextNewYear() {
+    const now = new Date();
+
     const currentYear = Number(
         new Intl.DateTimeFormat("en-US", {
             year: "numeric",
             timeZone: "Asia/Taipei"
-        }).format(new Date())
+        }).format(now)
     );
 
-    // Special schedule for January 1, 2027.
-    if (currentYear === 2027) {
-        return new Date("2027-01-01T00:20:00+08:00");
+    // One-time special announcement for January 1, 2027, at 00:40.
+    const special2027 = new Date("2027-01-01T00:40:00+08:00");
+
+    if (currentYear === 2027 && now < special2027) {
+        return special2027;
     }
 
-    // From 2028 onward, announce at midnight every January 1.
+    // Once the special time has passed, schedule the next New Year.
+    // All subsequent announcements are at 00:00 Taiwan time.
     return new Date(
         `${currentYear + 1}-01-01T00:00:00+08:00`
     );
 }
 
 
-
-// Schedule long waits in safe intervals because Node.js
-// has a maximum reliable setTimeout delay.
+// Safely schedule long waits.
 function scheduleAt(target, callback) {
     const remaining = target.getTime() - Date.now();
 
@@ -366,21 +377,19 @@ async function sendNewYearAnnouncement() {
             .setColor("#CCCCFF")
             .setDescription(newYearDescription);
 
-        // Send the embed without pinging everyone.
+        // Send the embed without mentioning or pinging everyone.
         await channel.send({
             embeds: [embed]
         });
 
-        console.log(
-            "Happy New Year announcement sent successfully!"
-        );
+        console.log("Happy New Year announcement sent successfully!");
     } catch (error) {
         console.error(
             "Failed to send New Year announcement:",
             error
         );
     } finally {
-        // Schedule the next year's announcement.
+        // Schedule the next year, not the date that just passed.
         scheduleNextNewYear();
     }
 }
@@ -389,8 +398,14 @@ async function sendNewYearAnnouncement() {
 function scheduleNextNewYear() {
     const target = getNextNewYear();
 
+    const taipeiTime = target.toLocaleString("en-US", {
+        timeZone: "Asia/Taipei",
+        dateStyle: "full",
+        timeStyle: "long"
+    });
+
     console.log(
-        `Next New Year announcement scheduled for ${target.toISOString()}`
+        `Next New Year announcement scheduled for ${taipeiTime}`
     );
 
     scheduleAt(target, sendNewYearAnnouncement);
@@ -414,7 +429,7 @@ client.once("clientReady", async () => {
         updateDateTimeChannels(client);
     }, 5 * 60 * 1000);
 
-    // Schedule the next New Year announcement.
+    // Schedule one New Year announcement.
     scheduleNextNewYear();
 });
 
